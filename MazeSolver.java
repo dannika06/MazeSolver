@@ -1,19 +1,19 @@
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Queue;
 import java.util.Random;
-import java.util.Set;
 import java.util.Stack;
 
 /** Generates a square maze and finds a shortest path using breadth-first search. */
 public class MazeSolver {
     // Percentage of remaining interior walls opened to create alternative routes.
     static final int EXTRA_OPEN_PERCENT = 10;
+    private static final Direction[] DIRECTIONS = Direction.values();
+    private static final Direction[] EAST_SOUTH = {Direction.EAST, Direction.SOUTH};
 
     enum Direction {
         NORTH, EAST, SOUTH, WEST;
@@ -117,25 +117,26 @@ public class MazeSolver {
             Cell startCell = cells[0][0];
             generationStack.push(startCell);
             visitedCells[startCell.row * mazeSize + startCell.column] = true;
+            Direction[] available = new Direction[4];
 
             while (!generationStack.isEmpty()) {
                 Cell currentCell = generationStack.peek();
                 // Collect directions leading to cells not yet connected to the maze.
-                List<Direction> availableDirections = new ArrayList<>();
-                for (Direction direction : Direction.values()) {
+                int availableCount = 0;
+                for (Direction direction : DIRECTIONS) {
                     Cell neighborCell = getNeighbor(currentCell, direction);
                     if (neighborCell != null 
                         && !visitedCells[neighborCell.row * mazeSize + neighborCell.column]) {
-                        availableDirections.add(direction);
+                        available[availableCount++] = direction;
                     }
                 }
 
-                if (availableDirections.isEmpty()) {
+                if (availableCount == 0) {
                     // Backtrack when there are no unvisited neighbors.
                     generationStack.pop();
                 } else {
-                    int randomIndex = random.nextInt(availableDirections.size());
-                    Direction direction = availableDirections.get(randomIndex);
+                    int randomIndex = random.nextInt(availableCount);
+                    Direction direction = available[randomIndex];
                     Cell neighborCell = getNeighbor(currentCell, direction);
                     openPassage(currentCell, direction);
                     visitedCells[neighborCell.row * mazeSize + neighborCell.column] = true;
@@ -150,7 +151,7 @@ public class MazeSolver {
                 for (int column = 0; column < mazeSize; column++) {
                     Cell currentCell = cells[row][column];
                     // East and south suffice because each wall is shared by two cells.
-                    for (Direction direction : List.of(Direction.EAST, Direction.SOUTH)) {
+                    for (Direction direction : EAST_SOUTH) {
                         if (getNeighbor(currentCell, direction) != null
                                 && currentCell.hasWall(direction)
                                 && random.nextInt(100) < EXTRA_OPEN_PERCENT) {
@@ -193,13 +194,16 @@ public class MazeSolver {
                     return new SearchResult(cellsExplored, pathLength);
                 }
                 int currentIndex = currentCell.row * mazeSize + currentCell.column;
-                for (Cell neighborCell : findReachableNeighbors(currentCell)) {
-                    // Mark cells when discovered so they enter the queue only once.
-                    int neighborIndex = neighborCell.row * mazeSize + neighborCell.column;
-                    if (!visitedCells[neighborIndex]) {
-                        visitedCells[neighborIndex] = true;
-                        predecessors[neighborIndex] = currentIndex;
-                        searchQueue.add(neighborCell);
+                for (Direction direction : DIRECTIONS) {
+                    Cell neighborCell = getNeighbor(currentCell, direction);
+                    if (neighborCell != null && !currentCell.hasWall(direction)){
+                        // Mark cells when discovered so they enter the queue only once.
+                        int neighborIndex = neighborCell.row * mazeSize + neighborCell.column;
+                        if (!visitedCells[neighborIndex]) {
+                            visitedCells[neighborIndex] = true;
+                            predecessors[neighborIndex] = currentIndex;
+                            searchQueue.add(neighborCell);
+                        }
                     }
                 }
             }
