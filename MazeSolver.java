@@ -1,12 +1,10 @@
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
@@ -180,10 +178,10 @@ public class MazeSolver {
             Cell goalCell = cells[mazeSize - 1][mazeSize - 1];
             Queue<Cell> searchQueue = new LinkedList<>();
             // Each grid location has exactly one Cell, so reference equality suffices.
-            Set<Cell> visitedCells = new HashSet<>();
-            Map<Cell, Cell> predecessors = new HashMap<>();
+            boolean[] visitedCells = new boolean[mazeSize * mazeSize];
+            int[] predecessors = new int[mazeSize * mazeSize];
             searchQueue.add(startCell);
-            visitedCells.add(startCell);
+            visitedCells[startCell.row * mazeSize + startCell.column] = true;
             int cellsExplored = 0;
 
             while (!searchQueue.isEmpty()) {
@@ -193,10 +191,13 @@ public class MazeSolver {
                     int pathLength = reconstructPath(startCell, goalCell, predecessors);
                     return new SearchResult(cellsExplored, pathLength);
                 }
+                int currentIndex = currentCell.row * mazeSize + currentCell.column;
                 for (Cell neighborCell : findReachableNeighbors(currentCell)) {
                     // Mark cells when discovered so they enter the queue only once.
-                    if (visitedCells.add(neighborCell)) {
-                        predecessors.put(neighborCell, currentCell);
+                    int neighborIndex = neighborCell.row * mazeSize + neighborCell.column;
+                    if (!visitedCells[neighborIndex]) {
+                        visitedCells[neighborIndex] = true;
+                        predecessors[neighborIndex] = currentIndex;
                         searchQueue.add(neighborCell);
                     }
                 }
@@ -205,11 +206,12 @@ public class MazeSolver {
         }
 
         /** Follow predecessor links backward and count the moves in the path. */
-        int reconstructPath(Cell startCell, Cell goalCell, Map<Cell, Cell> predecessors) {
+        int reconstructPath(Cell startCell, Cell goalCell, int[] predecessors) {
+            int startIndex = startCell.row * mazeSize + startCell.column;
+            int pathIndex = goalCell.row * mazeSize + goalCell.column;
             int pathLength = 0;
-            Cell pathCell = goalCell;
-            while (pathCell != startCell) {
-                pathCell = predecessors.get(pathCell);
+            while (pathIndex != startIndex) {
+                pathIndex = predecessors[pathIndex];
                 pathLength++;
             }
             return pathLength;
